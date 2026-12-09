@@ -1,0 +1,9 @@
+.venv/
+.env
+data/
+__pycache__/
+*.pyc
+tools/cloudflared.exe
+run-logs/
+.vaultrix-test-pids.json
+tunnel.log
