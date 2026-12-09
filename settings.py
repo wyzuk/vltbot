@@ -7,9 +7,11 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 DB_PATH = ROOT / os.getenv("DATABASE_PATH", "data/shop.sqlite3")
-WEB_HOST = os.getenv("WEB_HOST", "127.0.0.1")
-WEB_PORT = int(os.getenv("WEB_PORT", "5050"))
-PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", f"http://127.0.0.1:{WEB_PORT}").rstrip("/")
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+WEB_HOST = os.getenv("WEB_HOST", "0.0.0.0" if os.getenv("RENDER") or os.getenv("PORT") else "127.0.0.1")
+WEB_PORT = int(os.getenv("PORT", os.getenv("WEB_PORT", "5050")))
+PUBLIC_BASE_URL = (os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL")
+                   or f"http://127.0.0.1:{WEB_PORT}").rstrip("/")
 
 PRODUCTS = {"p1": ("Test Product 1", 100), "p2": ("Test Product 2", 400)}
 

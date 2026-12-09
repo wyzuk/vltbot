@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: vltbot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python service.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vltbot-db
+          property: connectionString
+      - key: PUBLIC_BASE_URL
+        value: https://vltrx-rcpt.netlify.app
+
+databases:
+  - name: vltbot-db
+    databaseName: vltbot
+    user: vltbot
+    plan: free

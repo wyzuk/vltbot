@@ -3,17 +3,22 @@ from datetime import datetime
 from datetime import timedelta, timezone
 from io import BytesIO
 
-from flask import Flask, abort, render_template, send_file, url_for
+from flask import Flask, abort, render_template, send_file
 from PIL import Image, ImageDraw, ImageFont
 from waitress import serve
 
-from settings import DB_PATH, ROOT, WEB_HOST, WEB_PORT, dollars
+from settings import DB_PATH, PUBLIC_BASE_URL, ROOT, WEB_HOST, WEB_PORT, dollars
 from storage import Store
 
 
 def create_app(path=DB_PATH):
     app = Flask(__name__, static_folder="assets", static_url_path="/assets")
     store = Store(path)
+
+    @app.get("/healthz")
+    def health():
+        store.ping()
+        return {"status": "ok"}
 
     @app.after_request
     def private_response(response):
@@ -49,7 +54,10 @@ def create_app(path=DB_PATH):
         draw.text((344, 82), ".SHOP", font=font(42, True), fill="#d6750c")
         draw.text((102, 135), "DIGITAL PRODUCTS STORE", font=font(18, True), fill="#43535b")
         draw.text((112, 222), "CASH MEMO / RECEIPT", font=font(29, True), fill="#102c3e")
-        stamp = datetime.fromisoformat(row["paid_at"]).astimezone(timezone(timedelta(hours=6)))
+        paid_at = row["paid_at"]
+        if isinstance(paid_at, str):
+            paid_at = datetime.fromisoformat(paid_at)
+        stamp = paid_at.astimezone(timezone(timedelta(hours=6)))
         rows = [("Buyer Name", f"{row['display_name']} (@{row['username']})"),
                 ("Discord ID", str(row["buyer"])), ("Order ID", row["order_id"]),
                 ("Date & Time", stamp.strftime("%d %b %Y, %I:%M:%S %p") + " BST")]
@@ -86,11 +94,14 @@ def create_app(path=DB_PATH):
     @app.get("/r/<token>")
     def receipt(token):
         row = load_receipt(token)
-        local_time = datetime.fromisoformat(row["paid_at"]).astimezone(timezone(timedelta(hours=6)))
+        paid_at = row["paid_at"]
+        if isinstance(paid_at, str):
+            paid_at = datetime.fromisoformat(paid_at)
+        local_time = paid_at.astimezone(timezone(timedelta(hours=6)))
         stamp = local_time.strftime("%d %b %Y, %I:%M:%S %p") + " BST (UTC+06:00)"
         return render_template("receipt.html", r=row, price=dollars(row["cents"]),
                                stamp=stamp, logo=(ROOT / "assets/logo.png").is_file(),
-                               image_url=url_for("receipt_image", token=token, _external=True))
+                               image_url=f"{PUBLIC_BASE_URL}/r/{token}/image.png")
 
     @app.errorhandler(404)
     def missing(_error):

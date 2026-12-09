@@ -1,48 +1,42 @@
-# vltbot
+# vltbot · Vaultrix.Shop
 
-A Discord bot for creating manual sales receipts with `+rcpt`, plus a local website that shows and downloads the receipt as a PNG.
+Discord receipts for Vaultrix.Shop. Staff issue receipts with `+rcpt`; customers get a private receipt link and PNG. The local app uses SQLite. The Render setup uses PostgreSQL so bot and website share receipt data.
 
-## Start everything for a test
+## Local test
 
 1. Install Python 3.11 or newer.
-2. Double-click `setup.cmd` to create the local environment and install libraries.
-3. Add your Discord bot token, server ID, and optional seller role to `.env` once.
-4. Double-click `start-test.cmd`. It starts the receipt site and bot, creates a temporary public tunnel, saves the new URL to `.env`, and prints the receipt URL.
-5. Keep the computer awake during the test. Double-click `stop-test.cmd` to turn the test services off. Run `start-test.cmd` again whenever you want a fresh session; it can reuse an active tunnel or create a new one.
+2. Run `setup.cmd` once.
+3. Put the Discord bot token, server ID, and optional staff role ID in `.env`.
+4. Double-click `start-test.cmd`. It starts the local website, Discord bot, and temporary public tunnel. Use `stop-test.cmd` when finished.
 
-## Connect the bot
-
-1. Create a Discord application in the Discord Developer Portal. On its Bot page, enable **Message Content Intent** and copy the bot token into `.env` as `DISCORD_TOKEN`.
-2. Invite the bot to your server with **View Channels**, **Send Messages**, and **Read Message History** permissions.
-3. Copy your server ID into `GUILD_ID`. Set `STAFF_ROLE_ID` to the role allowed to issue receipts. Leave it blank to allow only the server owner.
-4. Keep `WEB_HOST=127.0.0.1`, `WEB_PORT=5050`, and `PUBLIC_BASE_URL=http://127.0.0.1:5050` for testing on this PC. Run `web.cmd` and `bot.cmd` in separate windows.
-
-Keep your bot token in your local `.env` file and do not post or send it to anyone. If the token has been shared outside your private machine, reset it in the Discord Developer Portal before using the bot.
-
-## Create a receipt
-
-In the configured server, an owner or staff member can run:
+In the configured server, staff can create a receipt:
 
 ```text
 +rcpt @user, Product Name, Price
-```
-
-Example:
-
-```text
 +rcpt @nebulavex, Nitro Boost 1 Month, 3$
 ```
 
-The bot uses the Discord mention to find the member and saves their display name, username, and numeric Discord user ID. Prices accept forms like `3$`, `$3`, and `3.50$`. Product names can include commas only if the command format is extended; for now use a name without commas. Receipts are recorded as paid because the seller invokes this command manually. The same receipt link is sent in the channel and by DM. If DMs are closed, the bot still displays the link in the channel.
+The buyer mention must refer to a member of the configured Discord server. Prices accept `3$`, `$3`, or `3.50$`. Each buyer/product ID gets its own purchase counter. For example, a Nitro 1 Month product ID looks like `Nitro1m-92992910-1`.
 
-Each buyer and product has its own purchase count. For example, the first Nitro Boost receipt for a buyer gets an order ID like `nitroboost-88388282-1`; their next Nitro Boost receipt ends in `-2`. Distinct product names have separate counters. Receipts are private to anyone holding the long random link.
+## Render and Netlify test deployment
 
-## Receipt appearance and time
+The Render Blueprint in `render.yaml` creates one free web service, which serves the Flask website and runs the bot, plus a free PostgreSQL database. The database is for temporary testing: Render's free Postgres expires after 30 days. [Render free limits](https://render.com/docs/free)
 
-The receipt uses the dark navy and orange Vaultrix style based on the supplied image. It includes buyer name, Discord ID, order ID, product, price, paid status, total, exact date and time in Bangladesh time (BST, UTC+06:00), copy buttons, and a PNG download button. It does not include a barcode or QR code. Add your logo as `assets/logo.png`; the included vault graphic is used as a fallback.
+1. Push the project to GitHub.
+2. In Render, choose **New → Blueprint**, connect `wyzuk/vltbot`, and deploy `render.yaml`. The web service is named `vltbot` and is configured to use `https://vltrx-rcpt.netlify.app` for receipt links.
+3. In Netlify, import the same GitHub repository. The `netlify.toml` file publishes the small landing page and proxies receipt paths and `/healthz` to `https://vltbot.onrender.com`.
+4. Set the Netlify site name to `vltrx-rcpt`. The resulting public address should be `https://vltrx-rcpt.netlify.app` if that name is available.
+5. Add the bot environment variables to the Render service: `DISCORD_TOKEN`, `GUILD_ID`, and optionally `STAFF_ROLE_ID`. The site can start without these, but the Discord bot stays offline until they are set.
+6. In UptimeRobot, set the monitor URL to `https://vltrx-rcpt.netlify.app/healthz` and use a 5-minute interval if your plan allows it. The health check confirms the database connection and sends traffic through to Render. This can reduce idle spin-downs, but does not guarantee uninterrupted service.
 
-## Local testing and hosting
+The Render free web service can sleep after 15 minutes without inbound traffic. Render's free plan also has a shared monthly instance-hour allowance. The monitor may help keep it awake, but the free setup is for testing, not dependable always-on hosting. [Render service limits](https://render.com/docs/faq)
 
-The temporary Cloudflare Quick Tunnel makes the receipt website reachable from anywhere while the website and tunnel are running. These test URLs are temporary and can change on restart. Anyone who gets a receipt link can view that receipt. The bot sends the buyer and seller a PNG attachment along with the link, and Discord can show a link preview using the page’s receipt image. For a lasting site, use a permanent HTTPS host and set `PUBLIC_BASE_URL` to that address. The bot and website must use the same persistent database. Back up `data/shop.sqlite3` and keep it private. [Cloudflare Quick Tunnel notes](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
+Netlify is only the front door and static landing page here. The dynamic receipt page and PNG image are generated by the Render app. Customers can view a receipt if they have its private link.
 
-Existing unpaid ticket data from the earlier version remains in the database but is no longer used by the manual receipt command.
+## Receipt details
+
+The receipt uses the light cream, navy, and orange design. It includes the buyer's Discord name and ID, product, price, paid status, order ID, and exact Bangladesh time (UTC+06:00). The page supports copying receipt details and downloading a PNG. It has no barcode or QR code. Place your logo at `assets/logo.png`; otherwise the included vault icon is used.
+
+## Secrets and files
+
+Never commit `.env`, the SQLite database, Render database URLs, bot tokens, run logs, or tunnel executables. `.gitignore` excludes local secrets and runtime files. In Render, enter the Discord token only in the service's secret environment settings; do not add it to GitHub or this README.
