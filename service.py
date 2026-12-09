@@ -9,10 +9,11 @@ from waitress import serve
 from web import create_app
 
 log = logging.getLogger("vaultrix.service")
+bot_online = Event()
 
 
 def serve_web():
-    serve(create_app(), host=WEB_HOST, port=WEB_PORT, threads=4)
+    serve(create_app(bot_online=bot_online), host=WEB_HOST, port=WEB_PORT, threads=4)
 
 
 def serve_bot():
@@ -21,10 +22,18 @@ def serve_bot():
     except SystemExit as error:
         log.warning("Discord bot not started: %s", error)
         return
-    try:
-        ShopBot(Store(DB_PATH), guild_id, staff_role).run(token, log_handler=None)
-    except Exception:
-        log.exception("Discord bot stopped unexpectedly")
+    retry_delay = 60
+    while True:
+        try:
+            ShopBot(Store(DB_PATH), guild_id, staff_role, online_event=bot_online).run(
+                token, log_handler=None
+            )
+            log.warning("Discord bot stopped; retrying in %s seconds", retry_delay)
+        except Exception:
+            bot_online.clear()
+            log.exception("Discord bot stopped; retrying in %s seconds", retry_delay)
+        Event().wait(retry_delay)
+        retry_delay = min(retry_delay * 2, 900)
 
 
 if __name__ == "__main__":

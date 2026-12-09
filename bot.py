@@ -15,7 +15,7 @@ log = logging.getLogger("vaultrix")
 
 
 class ShopBot(commands.Bot):
-    def __init__(self, store, guild_id, staff_role):
+    def __init__(self, store, guild_id, staff_role, online_event=None):
         intents = discord.Intents.default()
         intents.message_content = True
         super().__init__(command_prefix="+", intents=intents, help_command=None,
@@ -23,6 +23,7 @@ class ShopBot(commands.Bot):
         self.store = store
         self.shop_guild = guild_id
         self.staff_role = staff_role
+        self.online_event = online_event
         self.locks = WeakValueDictionary()
         self.add_command(receipt_command.copy())
 
@@ -30,7 +31,17 @@ class ShopBot(commands.Bot):
         return self.locks.setdefault(key, asyncio.Lock())
 
     async def on_ready(self):
+        if self.online_event is not None:
+            self.online_event.set()
         log.info("Connected as %s. Shop server ID %s.", self.user, self.shop_guild)
+
+    async def on_disconnect(self):
+        if self.online_event is not None:
+            self.online_event.clear()
+
+    async def on_resumed(self):
+        if self.online_event is not None:
+            self.online_event.set()
 
     async def on_command_error(self, ctx, error):
         if isinstance(error, commands.CommandNotFound):

@@ -11,14 +11,19 @@ from settings import DB_PATH, PUBLIC_BASE_URL, ROOT, WEB_HOST, WEB_PORT, dollars
 from storage import Store
 
 
-def create_app(path=DB_PATH):
+def create_app(path=DB_PATH, bot_online=None):
     app = Flask(__name__, static_folder="assets", static_url_path="/assets")
     store = Store(path)
 
     @app.get("/healthz")
     def health():
         store.ping()
-        return {"status": "ok"}
+        if bot_online is not None and not bot_online.is_set():
+            return {"status": "degraded", "bot": "offline"}, 503
+        result = {"status": "ok"}
+        if bot_online is not None:
+            result["bot"] = "online"
+        return result
 
     @app.after_request
     def private_response(response):
