@@ -18,12 +18,14 @@ def create_app(path=DB_PATH, bot_online=None):
     @app.get("/healthz")
     def health():
         store.ping()
-        if bot_online is not None and not bot_online.is_set():
+        return {"status": "ok"}
+
+    @app.get("/bot-healthz")
+    def bot_health():
+        store.ping()
+        if bot_online is None or not bot_online.is_set():
             return {"status": "degraded", "bot": "offline"}, 503
-        result = {"status": "ok"}
-        if bot_online is not None:
-            result["bot"] = "online"
-        return result
+        return {"status": "ok", "bot": "online"}
 
     @app.after_request
     def private_response(response):

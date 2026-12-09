@@ -27,7 +27,7 @@ The Render Blueprint in `render.yaml` creates one free web service, which serves
 3. In Netlify, import the same GitHub repository. The `netlify.toml` file publishes the small landing page and proxies receipt paths and `/healthz` to `https://vltbot.onrender.com`.
 4. Set the Netlify site name to `vltrx-rcpt`. The resulting public address should be `https://vltrx-rcpt.netlify.app` if that name is available.
 5. Add the bot environment variables to the Render service: `DISCORD_TOKEN`, `GUILD_ID`, and optionally `STAFF_ROLE_ID`. The site can start without these, but the Discord bot stays offline until they are set.
-6. In UptimeRobot, set the monitor URL to `https://vltrx-rcpt.netlify.app/healthz` and use a 5-minute interval if your plan allows it. The health check confirms the database connection and sends traffic through to Render. This can reduce idle spin-downs, but does not guarantee uninterrupted service.
+6. In UptimeRobot, monitor `https://vltbot.onrender.com/bot-healthz` with an HTTP(S) monitor and a 5-minute interval if your plan allows it. `/healthz` is Render's web-service readiness check; `/bot-healthz` reports whether Discord is connected. Regular checks can reduce idle spin-downs, but do not guarantee uninterrupted service.
 
 The Render free web service can sleep after 15 minutes without inbound traffic. Render's free plan also has a shared monthly instance-hour allowance. The monitor may help keep it awake, but the free setup is for testing, not dependable always-on hosting. [Render service limits](https://render.com/docs/faq)
 
