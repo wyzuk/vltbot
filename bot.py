@@ -25,6 +25,8 @@ class ShopBot(commands.Bot):
         self.staff_role = staff_role
         self.online_event = online_event
         self.locks = WeakValueDictionary()
+        self.add_command(ping_command.copy())
+        self.add_command(help_command.copy())
         self.add_command(receipt_command.copy())
 
     def lock_for(self, key):
@@ -66,6 +68,24 @@ def in_shop(ctx):
 def is_staff(ctx):
     return in_shop(ctx) and (ctx.author.id == ctx.guild.owner_id or
                             (ctx.bot.staff_role and any(role.id == ctx.bot.staff_role for role in ctx.author.roles)))
+
+
+@commands.command(name="ping")
+async def ping_command(ctx):
+    """Check that the bot is responding to commands."""
+    latency_ms = round(ctx.bot.latency * 1000)
+    await ctx.send(f"🏓 Pong! `{latency_ms} ms`")
+
+
+@commands.command(name="help", aliases=["commands"])
+async def help_command(ctx):
+    """Show the available Vaultrix.Shop commands."""
+    await ctx.send(
+        "**Vaultrix.Shop commands**\n"
+        "`+ping` — check whether the bot responds\n"
+        "`+help` — show this list\n"
+        "`+rcpt @user, Product Name, Price` — create a receipt (shop owner or sales staff)"
+    )
 
 
 PRICE_RE = re.compile(r"^\s*(?:(\$)\s*(\d+(?:\.\d{1,2})?)|(\d+(?:\.\d{1,2})?)\s*(\$))\s*$")
